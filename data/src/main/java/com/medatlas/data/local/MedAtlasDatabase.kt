@@ -1,16 +1,23 @@
 package com.medatlas.data.local
 
+import android.content.Context
 import androidx.room.Database
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Entity(tableName = "cache_entries")
-data class CacheEntryEntity(
-    @PrimaryKey val key: String,
-    val value: String,
-    val timestamp: Long,
+@Database(
+    entities = [CourseEntity::class, LessonEntity::class],
+    version = 1,
+    exportSchema = true,
 )
+abstract class MedAtlasDatabase : RoomDatabase() {
+    abstract fun courseDao(): CourseDao
+    abstract fun lessonDao(): LessonDao
 
-@Database(entities = [CacheEntryEntity::class], version = 1, exportSchema = true)
-abstract class MedAtlasDatabase : RoomDatabase()
+    companion object {
+        fun create(context: Context): MedAtlasDatabase =
+            Room.databaseBuilder(context, MedAtlasDatabase::class.java, "medatlas.db")
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
+    }
+}
