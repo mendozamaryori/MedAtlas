@@ -6,13 +6,18 @@ import com.medatlas.data.mock.MockData
 import com.medatlas.domain.model.AnatomyModel
 import com.medatlas.domain.model.ChatMessage
 import com.medatlas.domain.model.Course
+import com.medatlas.domain.model.Lesson
+import com.medatlas.domain.model.Question
+import com.medatlas.domain.model.QuizResult
 import com.medatlas.domain.model.User
 import com.medatlas.domain.model.UserProgress
 import com.medatlas.domain.repository.AiRepository
 import com.medatlas.domain.repository.AnatomyRepository
 import com.medatlas.domain.repository.AuthRepository
 import com.medatlas.domain.repository.CourseRepository
+import com.medatlas.domain.repository.LessonRepository
 import com.medatlas.domain.repository.ProgressRepository
+import com.medatlas.domain.repository.QuizRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +97,39 @@ class MockCourseRepository : CourseRepository {
         delay(300)
         emit(MockData.courses)
     }
+}
+
+class MockLessonRepository : LessonRepository {
+    override fun getLessons(courseId: String): Flow<List<Lesson>> = flow {
+        delay(250)
+        emit(MockData.lessons.filter { it.courseId == courseId }.sortedBy { it.order })
+    }
+
+    override fun getLesson(lessonId: String): Flow<Lesson?> = flow {
+        delay(150)
+        emit(MockData.lessons.firstOrNull { it.id == lessonId })
+    }
+
+    override fun getAllLessons(): Flow<List<Lesson>> = flow {
+        delay(200)
+        emit(MockData.lessons.sortedBy { it.order })
+    }
+}
+
+class MockQuizRepository : QuizRepository {
+    private val results = MutableStateFlow<List<QuizResult>>(emptyList())
+
+    override fun getQuestions(courseId: String): Flow<List<Question>> = flow {
+        delay(250)
+        emit(MockData.questions.filter { it.courseId == courseId })
+    }
+
+    override suspend fun saveResult(result: QuizResult): AppResult<Unit> {
+        results.value = results.value + result.copy(id = "r-${System.currentTimeMillis()}")
+        return AppResult.Success(Unit)
+    }
+
+    override fun getResults(userId: String): Flow<List<QuizResult>> = results.asStateFlow()
 }
 
 class MockProgressRepository : ProgressRepository {
