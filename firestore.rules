@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Reglas de seguridad de MedAtlas.
+// Principio: solo usuarios autenticados; cada quien accede únicamente a sus datos.
+// El contenido educativo (cursos, modelos, etc.) es de solo lectura desde la app;
+// su escritura se hace desde la consola/Admin SDK.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Perfil del usuario: solo su dueño.
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // Progreso del estudiante: solo su dueño.
+    match /progress/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // Historial de IA, notas, favoritos y notificaciones: por usuario.
+    match /chatHistory/{uid}/{document=**} {
+      allow read, write: if isOwner(uid);
+    }
+    match /notes/{uid}/{document=**} {
+      allow read, write: if isOwner(uid);
+    }
+    match /favorites/{uid}/{document=**} {
+      allow read, write: if isOwner(uid);
+    }
+    match /notifications/{uid}/{document=**} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // Contenido educativo: lectura para autenticados, escritura bloqueada en cliente.
+    match /courses/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /models/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /modules/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /lessons/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /quizzes/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /questions/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /answers/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Todo lo demás queda denegado por defecto.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

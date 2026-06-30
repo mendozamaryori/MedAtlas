@@ -1,0 +1,30 @@
+# IntelliJ / Android Studio
+*.iml
+.idea/
+.gradle/
+
+# Local configuration
+local.properties
+
+# Build folders (raíz y todos los módulos)
+/build/
+**/build/
+
+# Native build
+.externalNativeBuild/
+.cxx/
+
+# Captures
+/captures/
+
+# macOS
+.DS_Store
+
+# Cursor
+.cursor/
+
+# Kotlin
+.kotlin/
+
+# Logs
+*.log
