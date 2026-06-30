@@ -13,6 +13,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:common"))
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(project(":features:authentication"))
@@ -20,6 +21,7 @@ dependencies {
     implementation(project(":features:courses"))
     implementation(project(":features:chat"))
     implementation(project(":features:profile"))
+    implementation(project(":features:quiz"))
     implementation(libs.koin.core)
     implementation(libs.koin.android)
 }

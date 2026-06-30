@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":core:di"))
     implementation(project(":domain"))
     implementation(project(":data"))
+    implementation(project(":features:notifications"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

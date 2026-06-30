@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":features:courses"))
     implementation(project(":features:chat"))
     implementation(project(":features:profile"))
+    implementation(project(":features:quiz"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)

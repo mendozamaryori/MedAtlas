@@ -12,4 +12,8 @@ android {
     }
 }
 
-dependencies { implementation(project(":domain")) }
+dependencies {
+    implementation(project(":domain"))
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.kotlinx.coroutines.android)
+}
