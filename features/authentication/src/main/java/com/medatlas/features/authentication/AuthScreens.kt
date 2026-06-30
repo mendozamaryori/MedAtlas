@@ -1,11 +1,23 @@
 package com.medatlas.features.authentication
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.medatlas.core.common.AppResult
 import com.medatlas.core.common.MedAtlasConstants
@@ -61,16 +73,31 @@ data class LoginState(
     val name: String = "",
     val email: String = "",
     val password: String = "",
+    val confirmPassword: String = "",
     val isRegisterMode: Boolean = false,
+    val passwordVisible: Boolean = false,
     override val isLoading: Boolean = false,
     override val errorMessage: String? = null,
-) : UiState
+) : UiState {
+    val emailValid: Boolean get() = email.isBlank() || RegisterUseCase.EMAIL_REGEX.matches(email.trim())
+    val passwordValid: Boolean get() = password.isBlank() || password.length >= 6
+    val confirmValid: Boolean get() = !isRegisterMode || confirmPassword.isBlank() || confirmPassword == password
+    val canSubmit: Boolean
+        get() = if (isRegisterMode) {
+            name.isNotBlank() && email.isNotBlank() && password.length >= 6 &&
+                RegisterUseCase.EMAIL_REGEX.matches(email.trim()) && confirmPassword == password
+        } else {
+            email.isNotBlank() && password.isNotBlank()
+        }
+}
 
 sealed interface LoginEvent {
     data class NameChanged(val v: String) : LoginEvent
     data class EmailChanged(val v: String) : LoginEvent
     data class PasswordChanged(val v: String) : LoginEvent
+    data class ConfirmPasswordChanged(val v: String) : LoginEvent
     data object ToggleMode : LoginEvent
+    data object TogglePasswordVisibility : LoginEvent
     data object Submit : LoginEvent
     data object GoogleLogin : LoginEvent
 }
@@ -89,7 +116,11 @@ class LoginViewModel(
             is LoginEvent.NameChanged -> _state.update { it.copy(name = e.v, errorMessage = null) }
             is LoginEvent.EmailChanged -> _state.update { it.copy(email = e.v, errorMessage = null) }
             is LoginEvent.PasswordChanged -> _state.update { it.copy(password = e.v, errorMessage = null) }
-            LoginEvent.ToggleMode -> _state.update { it.copy(isRegisterMode = !it.isRegisterMode, errorMessage = null) }
+            is LoginEvent.ConfirmPasswordChanged -> _state.update { it.copy(confirmPassword = e.v, errorMessage = null) }
+            LoginEvent.ToggleMode -> _state.update {
+                it.copy(isRegisterMode = !it.isRegisterMode, errorMessage = null, password = "", confirmPassword = "")
+            }
+            LoginEvent.TogglePasswordVisibility -> _state.update { it.copy(passwordVisible = !it.passwordVisible) }
             LoginEvent.Submit -> submit()
             LoginEvent.GoogleLogin -> scope.launch { onSuccess() }
         }
@@ -97,6 +128,10 @@ class LoginViewModel(
 
     private fun submit() {
         val s = _state.value
+        if (s.isRegisterMode && s.password != s.confirmPassword) {
+            _state.update { it.copy(errorMessage = "Las contraseñas no coinciden") }
+            return
+        }
         scope.launch {
             _state.update { it.copy(isLoading = true) }
             val result = if (s.isRegisterMode) {
@@ -115,21 +150,107 @@ class LoginViewModel(
 @Composable
 fun LoginScreen(viewModel: LoginViewModel) {
     val state by viewModel.state.collectAsState()
-    Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        Text(if (state.isRegisterMode) "Crear cuenta" else "Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(24.dp))
-        if (state.isRegisterMode) {
-            OutlinedTextField(state.name, { viewModel.onEvent(LoginEvent.NameChanged(it)) }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-        }
-        OutlinedTextField(state.email, { viewModel.onEvent(LoginEvent.EmailChanged(it)) }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
+    val scroll = rememberScrollState()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            Icons.Filled.LocalHospital,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp),
+        )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(state.password, { viewModel.onEvent(LoginEvent.PasswordChanged(it)) }, label = { Text("Contraseña") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-        Spacer(Modifier.height(16.dp))
-        Button({ viewModel.onEvent(LoginEvent.Submit) }, Modifier.fillMaxWidth(), enabled = !state.isLoading) {
-            if (state.isLoading) CircularProgressIndicator(Modifier.size(20.dp))
-            else Text(if (state.isRegisterMode) "Registrarme" else "Ingresar")
+        Text(MedAtlasConstants.APP_NAME, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        Text(
+            if (state.isRegisterMode) "Crea tu cuenta para empezar" else "Bienvenido de nuevo",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(24.dp))
+
+        if (state.isRegisterMode) {
+            OutlinedTextField(
+                state.name,
+                { viewModel.onEvent(LoginEvent.NameChanged(it)) },
+                label = { Text("Nombre completo") },
+                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+
+        OutlinedTextField(
+            state.email,
+            { viewModel.onEvent(LoginEvent.EmailChanged(it)) },
+            label = { Text("Correo electrónico") },
+            leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
+            isError = !state.emailValid,
+            supportingText = if (!state.emailValid) { { Text("Correo no válido") } } else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            state.password,
+            { viewModel.onEvent(LoginEvent.PasswordChanged(it)) },
+            label = { Text("Contraseña") },
+            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+            trailingIcon = {
+                IconButton(onClick = { viewModel.onEvent(LoginEvent.TogglePasswordVisibility) }) {
+                    Icon(
+                        if (state.passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (state.passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
+                    )
+                }
+            },
+            visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            isError = !state.passwordValid,
+            supportingText = if (state.isRegisterMode) {
+                { Text(if (!state.passwordValid) "Mínimo 6 caracteres" else "Usa al menos 6 caracteres") }
+            } else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (state.isRegisterMode) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                state.confirmPassword,
+                { viewModel.onEvent(LoginEvent.ConfirmPasswordChanged(it)) },
+                label = { Text("Confirmar contraseña") },
+                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                isError = !state.confirmValid,
+                supportingText = if (!state.confirmValid) { { Text("Las contraseñas no coinciden") } } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        state.errorMessage?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Button(
+            { viewModel.onEvent(LoginEvent.Submit) },
+            Modifier.fillMaxWidth().height(50.dp),
+            enabled = !state.isLoading && state.canSubmit,
+        ) {
+            if (state.isLoading) CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
+            else Text(if (state.isRegisterMode) "Crear cuenta" else "Ingresar")
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton({ viewModel.onEvent(LoginEvent.GoogleLogin) }, Modifier.fillMaxWidth()) { Text("Continuar con Google") }
