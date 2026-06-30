@@ -44,7 +44,16 @@ private val navTabs = listOf(
  * (Dashboard, Biblioteca/3D, Chat IA y Perfil) como pestañas persistentes.
  */
 @Composable
-fun MainScaffold(userId: String, onSettings: () -> Unit) {
+fun MainScaffold(
+    userId: String,
+    onSettings: () -> Unit,
+    onOpenCourses: () -> Unit,
+    onOpenCourse: (String) -> Unit,
+    onHistory: () -> Unit,
+    onAchievements: () -> Unit,
+    onSearch: () -> Unit,
+    onCertificates: () -> Unit,
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
         bottomBar = {
@@ -67,10 +76,13 @@ fun MainScaffold(userId: String, onSettings: () -> Unit) {
                     onAnatomy = { tab = 1 },
                     onChat = { tab = 2 },
                     onProfile = { tab = 3 },
+                    onOpenCourses = onOpenCourses,
+                    onOpenCourse = onOpenCourse,
+                    onSearch = onSearch,
                 )
                 1 -> AnatomyScreen(koinInject<AnatomyViewModel>())
                 2 -> ChatScreen(koinInject<ChatViewModel>())
-                3 -> ProfileScreen(koinInject<ProfileViewModel>(), userId, onSettings)
+                3 -> ProfileScreen(koinInject<ProfileViewModel>(), userId, onSettings, onHistory, onAchievements, onCertificates)
             }
         }
     }
