@@ -24,9 +24,11 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -90,6 +92,9 @@ fun HomeScreen(
     onAnatomy: () -> Unit,
     onChat: () -> Unit,
     onProfile: () -> Unit,
+    onOpenCourses: () -> Unit = {},
+    onOpenCourse: (String) -> Unit = {},
+    onSearch: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     LaunchedEffect(Unit) { viewModel.load() }
@@ -105,7 +110,7 @@ fun HomeScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { GreetingHeader() }
+        item { GreetingHeader(onSearch) }
 
         item {
             MedAtlasCard {
@@ -152,7 +157,7 @@ fun HomeScreen(
             }
         }
 
-        item { SectionHeader("Continuar aprendiendo") }
+        item { SectionHeader("Continuar aprendiendo", actionLabel = "Ver todos", onAction = onOpenCourses) }
         if (state.isLoading) {
             items(3) { CourseSkeleton() }
         } else if (state.courses.isEmpty()) {
@@ -164,7 +169,9 @@ fun HomeScreen(
                 )
             }
         } else {
-            items(state.courses, key = { it.id }) { course -> CourseProgressCard(course) }
+            items(state.courses, key = { it.id }) { course ->
+                CourseProgressCard(course, onClick = { onOpenCourse(course.id) })
+            }
         }
 
         item { SectionHeader("Logros") }
@@ -174,20 +181,25 @@ fun HomeScreen(
 }
 
 @Composable
-private fun GreetingHeader() {
-    Column {
-        Text("¡Hola! 👋", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            "Continúa tu aprendizaje de anatomía",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun GreetingHeader(onSearch: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("¡Hola! 👋", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                "Continúa tu aprendizaje de anatomía",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onSearch) {
+            Icon(Icons.Filled.Search, contentDescription = "Buscar", tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
 @Composable
-private fun CourseProgressCard(course: Course) {
-    MedAtlasCard {
+private fun CourseProgressCard(course: Course, onClick: () -> Unit) {
+    MedAtlasCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
