@@ -6,10 +6,15 @@ import com.medatlas.core.di.domainModule
 import com.medatlas.core.di.presentationModule
 import com.medatlas.data.firebase.FirestoreSeeder
 import com.medatlas.data.mock.MockData
+import com.medatlas.domain.repository.SettingsRepository
+import com.medatlas.features.notifications.StudyReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import timber.log.Timber
@@ -40,6 +45,21 @@ class MedAtlasApplication : Application() {
         }
         Timber.d("MedAtlas iniciado — ${MockData.demoUser.email}")
         seedContentIfNeeded()
+        observeReminderSetting()
+    }
+
+    // Programa o cancela el recordatorio diario según la preferencia del usuario.
+    private fun observeReminderSetting() {
+        val settingsRepo = get<SettingsRepository>()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            settingsRepo.settings
+                .map { it.notificationsEnabled }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (enabled) StudyReminderScheduler.schedule(this@MedAtlasApplication)
+                    else StudyReminderScheduler.cancel(this@MedAtlasApplication)
+                }
+        }
     }
 
     // Carga contenido inicial en Firestore si está vacío (solo con Firebase activo).
